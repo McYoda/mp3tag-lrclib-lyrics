@@ -2,7 +2,30 @@
 
 Das Skript `lyrics_lrclib.py` holt Songtexte von [lrclib.net](https://lrclib.net) und schreibt sie in die Felder `UNSYNCEDLYRICS` und `LYRICS`. Artist und Titel liest es aus den Tags der Datei. Unterstützt werden MP3, M4A, FLAC und Ogg.
 
-**Achtung:** Findet LRCLIB einen Text, werden beide Felder ohne Rückfrage überschrieben. Findet es nichts, bleibt alles, wie es ist.
+## Was das Skript tut
+
+Das Skript prüft pro Datei zuerst das Feld `UNSYNCEDLYRICS`:
+
+| Zustand der Datei | Standardverhalten |
+| --- | --- |
+| `UNSYNCEDLYRICS` ist leer | Text von LRCLIB holen und in `UNSYNCEDLYRICS` **und** `LYRICS` schreiben. Ein vorhandenes `LYRICS` wird überschrieben. Findet LRCLIB nichts, bleibt alles, wie es ist. |
+| `UNSYNCEDLYRICS` ist gefüllt | Nichts abfragen. Der Text aus `UNSYNCEDLYRICS` wird nach `LYRICS` kopiert, ein vorhandenes `LYRICS` wird dabei überschrieben. `UNSYNCEDLYRICS` bleibt unverändert. |
+
+Ein Feld mit nur Leerzeichen oder Zeilenumbrüchen gilt als leer. Alles läuft ohne Rückfrage.
+
+## Optionen im Aufruf
+
+Das Verhalten bei **gefülltem** `UNSYNCEDLYRICS` lässt sich mit einer Option hinter dem Dateipfad ändern:
+
+| Option | Wirkung |
+| --- | --- |
+| `--vorhandene=kopieren` | Standard, wie in der Tabelle oben. Muss man nicht angeben. |
+| `--vorhandene=ueberschreiben` | Text neu von LRCLIB holen und beide Felder überschreiben, auch wenn schon ein Text drinsteht. |
+| `--vorhandene=ueberspringen` | Dateien mit gefülltem `UNSYNCEDLYRICS` nicht anfassen. |
+
+Die Option steht immer hinter dem Pfad der Musikdatei, in Mp3tag also im Feld "Parameter", in PowerShell hinter `$_.FullName` beziehungsweise dem Dateipfad (Beispiele in den Abschnitten 1 und 3). Eine unbekannte Option oder ein falscher Wert bricht ab und zeigt die Hilfe an, geschrieben wird dann nichts.
+
+Wer mehrere Varianten braucht, legt in Mp3tag einfach mehrere Tools an, zum Beispiel "Lyrics" und "Lyrics neu holen" mit `--vorhandene=ueberschreiben`.
 
 ---
 
@@ -53,6 +76,12 @@ Den Pfad in Anführungszeichen lassen, sonst geht er bei Leerzeichen im Ordnerna
 | Parameter | `"C:\Tools\lrclib\lyrics_lrclib.py" "%_path%"` |
 | für alle ausgewählten Dateien | angehakt |
 
+Mit Option zum Neuholen, ein zweites Tool nach demselben Muster, nur der Parameter ist anders:
+
+```text
+"C:\Tools\lrclib\lyrics_lrclib.py" "%_path%" --vorhandene=ueberschreiben
+```
+
 ---
 
 ## 2. Benutzen in Mp3tag (einzelne Songs oder ein Album)
@@ -82,10 +111,23 @@ $ordner = "D:\Musik\Artist"
 Get-ChildItem -LiteralPath $ordner -Recurse -File | Where-Object Extension -in ".flac",".mp3",".m4a",".ogg" | ForEach-Object { & "$env:LOCALAPPDATA\Python\pythoncore-3.15-64\python.exe" "C:\Tools\lrclib\lyrics_lrclib.py" $_.FullName }
 ```
 
+Mit Option, hier alles neu von LRCLIB holen, auch bei gefülltem `UNSYNCEDLYRICS` (die Option steht hinter `$_.FullName`):
+
+```powershell
+$ordner = "D:\Musik\Artist"
+Get-ChildItem -LiteralPath $ordner -Recurse -File | Where-Object Extension -in ".flac",".mp3",".m4a",".ogg" | ForEach-Object { & "$env:LOCALAPPDATA\Python\pythoncore-3.15-64\python.exe" "C:\Tools\lrclib\lyrics_lrclib.py" $_.FullName --vorhandene=ueberschreiben }
+```
+
 ### Ein einzelner Song
 
 ```powershell
 & "$env:LOCALAPPDATA\Python\pythoncore-3.15-64\python.exe" "C:\Tools\lrclib\lyrics_lrclib.py" "D:\Musik\Song.flac"
+```
+
+Mit Option:
+
+```powershell
+& "$env:LOCALAPPDATA\Python\pythoncore-3.15-64\python.exe" "C:\Tools\lrclib\lyrics_lrclib.py" "D:\Musik\Song.flac" --vorhandene=ueberspringen
 ```
 
 ---
@@ -100,7 +142,9 @@ C:\Tools\lrclib\lyrics_lrclib.log
 
 | Eintrag | Bedeutung |
 | --- | --- |
-| `OK` | Text geschrieben |
+| `OK` | Text von LRCLIB geholt und geschrieben |
+| `KOPIERT` | `UNSYNCEDLYRICS` war gefüllt, sein Text wurde nach `LYRICS` kopiert |
+| `UEBERSPRUNGEN` | `UNSYNCEDLYRICS` war gefüllt und `--vorhandene=ueberspringen` gesetzt |
 | `NICHT GEFUNDEN` | LRCLIB hat keinen passenden Text |
 | `FEHLT` | Artist oder Titel ist in der Datei leer |
 | `FEHLER` | etwas ging schief, der Grund steht dahinter |
@@ -108,7 +152,7 @@ C:\Tools\lrclib\lyrics_lrclib.log
 Alles anzeigen, was nicht geklappt hat:
 
 ```powershell
-Get-Content "C:\Tools\lrclib\lyrics_lrclib.log" -Encoding UTF8 | Select-String -NotMatch " OK "
+Get-Content "C:\Tools\lrclib\lyrics_lrclib.log" -Encoding UTF8 | Select-String -NotMatch " OK | KOPIERT | UEBERSPRUNGEN "
 ```
 
 Die Logdatei wird immer länger. Man kann sie jederzeit löschen:

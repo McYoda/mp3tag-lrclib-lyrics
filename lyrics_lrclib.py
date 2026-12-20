@@ -1,9 +1,16 @@
 #!/usr/bin/env python3
-"""Holt Songtexte von lrclib.net und schreibt sie nach UNSYNCEDLYRICS und LYRICS.
+"""Songtexte von lrclib.net nach UNSYNCEDLYRICS und LYRICS.
 
-Vorhandene Texte in beiden Feldern werden ohne Rückfrage überschrieben.
+Ist UNSYNCEDLYRICS leer, wird der Text bei lrclib.net geholt und in UNSYNCEDLYRICS
+und LYRICS geschrieben. Was bei gefülltem UNSYNCEDLYRICS passiert, bestimmt die Option
+--vorhandene (Standard: kopieren):
+
+  kopieren       UNSYNCEDLYRICS bleibt, sein Text wird nach LYRICS kopiert (kein Abruf)
+  ueberschreiben Text neu von lrclib.net holen, UNSYNCEDLYRICS und LYRICS überschreiben
+  ueberspringen  nichts tun
 
 Aufruf:  python lyrics_lrclib.py "C:\\Musik\\song.mp3"
+         python lyrics_lrclib.py "C:\\Musik\\song.mp3" --vorhandene=ueberschreiben
 Artist und Titel werden aus den Tags der Datei gelesen.
 Benötigt nur mutagen. Unterstützt MP3, M4A, FLAC und Ogg.
 """
@@ -37,7 +44,27 @@ def lies_tags(pfad):
     return erstes(tags.get("artist")), erstes(tags.get("title")), easy.info.length
 
 
-def schreibe_text(pfad, text):
+def lies_unsynced(pfad):
+    """Gibt den Inhalt von UNSYNCEDLYRICS zurück, leer wenn keiner vorhanden ist."""
+    audio = mutagen.File(pfad)
+    if audio is None:
+        raise ValueError("Dateiformat wird nicht unterstützt")
+    if isinstance(audio, MP3):
+        try:
+            tags = ID3(pfad, translate=False)
+        except mutagen.id3.ID3NoHeaderError:
+            return ""
+        werte = [str(f.text) for f in tags.getall("USLT")]
+    elif audio.tags is None:
+        return ""
+    elif isinstance(audio, MP4):
+        werte = [str(w) for w in audio.tags.get("\xa9lyr", [])]
+    else:
+        werte = [str(w) for w in audio.tags.get("unsyncedlyrics", [])]
+    return next((w for w in werte if w.strip()), "")
+
+
+def schreibe_text(pfad, text, nur_lyrics=False):
     audio = mutagen.File(pfad)
     if isinstance(audio, MP3):
         # translate=False lässt die vorhandenen Frames und die ID3-Version in Ruhe
@@ -46,9 +73,10 @@ def schreibe_text(pfad, text):
             version = 4 if tags.version[1] == 4 else 3
         except mutagen.id3.ID3NoHeaderError:
             tags, version = ID3(), 3
-        tags.delall("USLT")
         kodierung = 1 if version == 3 else 3
-        tags.add(USLT(encoding=kodierung, lang="eng", desc="", text=text))
+        if not nur_lyrics:
+            tags.delall("USLT")
+            tags.add(USLT(encoding=kodierung, lang="eng", desc="", text=text))
         for frame in tags.getall("TXXX"):
             if frame.desc.lower() == "lyrics":
                 del tags[frame.HashKey]
@@ -58,13 +86,15 @@ def schreibe_text(pfad, text):
     if audio.tags is None:
         audio.add_tags()
     if isinstance(audio, MP4):
-        audio.tags["\xa9lyr"] = [text]
+        if not nur_lyrics:
+            audio.tags["\xa9lyr"] = [text]
         for key in list(audio.tags):
             if key.startswith("----:") and key.lower().endswith(":lyrics"):
                 del audio.tags[key]
         audio.tags["----:com.apple.iTunes:LYRICS"] = [MP4FreeForm(text.encode("utf-8"))]
     else:
-        audio.tags["unsyncedlyrics"] = [text]
+        if not nur_lyrics:
+            audio.tags["unsyncedlyrics"] = [text]
         audio.tags["lyrics"] = [text]
     audio.save()
 
@@ -127,7 +157,13 @@ def suche(artist, titel, dauer):
     return None
 
 
-def verarbeite(pfad):
+def verarbeite(pfad, vorhandene="kopieren"):
+    vorhanden = lies_unsynced(pfad)
+    if vorhanden.strip() and vorhandene == "ueberspringen":
+        return "UEBERSPRUNGEN", Path(pfad).name
+    if vorhanden.strip() and vorhandene == "kopieren":
+        schreibe_text(pfad, vorhanden, nur_lyrics=True)
+        return "KOPIERT", Path(pfad).name
     artist, titel, dauer = lies_tags(pfad)
     if not artist or not titel:
         return "FEHLT", "Artist oder Titel ist leer"
@@ -141,13 +177,25 @@ def verarbeite(pfad):
 def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
-    if len(sys.argv) < 2:
+    optionen = [a for a in sys.argv[1:] if a.startswith("--")]
+    pfade = [a for a in sys.argv[1:] if not a.startswith("--")]
+    vorhandene = "kopieren"
+    for o in optionen:
+        name, _, wert = o.partition("=")
+        if name == "--vorhandene" and wert in ("kopieren", "ueberschreiben", "ueberspringen"):
+            vorhandene = wert
+        else:
+            print(f"Unbekannte Option: {o}\n")
+            print(__doc__)
+            time.sleep(10)
+            return 64
+    if len(pfade) != 1:
         print(__doc__)
         time.sleep(10)
         return 64
-    pfad = sys.argv[1]
+    pfad = pfade[0]
     try:
-        status, info = verarbeite(pfad)
+        status, info = verarbeite(pfad, vorhandene)
     except Exception as fehler:
         status, info = "FEHLER", f"{Path(pfad).name}: {fehler}"
     zeile = f"{time.strftime('%Y-%m-%d %H:%M:%S')}  {status:<15} {info}"
@@ -157,8 +205,8 @@ def main():
             log.write(zeile + "\n")
     except OSError:
         pass
-    time.sleep(1 if status == "OK" else 4)
-    return 0 if status == "OK" else 1
+    time.sleep({"OK": 1, "KOPIERT": 0, "UEBERSPRUNGEN": 0}.get(status, 4))
+    return 0 if status in ("OK", "KOPIERT", "UEBERSPRUNGEN") else 1
 
 
 if __name__ == "__main__":
