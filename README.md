@@ -1,161 +1,165 @@
-# Songtexte mit Mp3tag und LRCLIB
+# Song lyrics with Mp3tag and LRCLIB
 
-Das Skript `lyrics_lrclib.py` holt Songtexte von [lrclib.net](https://lrclib.net) und schreibt sie in die Felder `UNSYNCEDLYRICS` und `LYRICS`. Artist und Titel liest es aus den Tags der Datei. Unterstützt werden MP3, M4A, FLAC und Ogg.
+[Deutsche Version](README.de.md)
 
-## Was das Skript tut
+The script `lyrics_lrclib.py` fetches song lyrics from [lrclib.net](https://lrclib.net) and writes them to the fields `UNSYNCEDLYRICS` and `LYRICS`. It reads artist and title from the tags of the file. Supported formats: MP3, M4A, FLAC and Ogg.
 
-Das Skript prüft pro Datei zuerst das Feld `UNSYNCEDLYRICS`:
+## What the script does
 
-| Zustand der Datei | Standardverhalten |
+For every file the script looks at the field `UNSYNCEDLYRICS` first:
+
+| State of the file | Default behaviour |
 | --- | --- |
-| `UNSYNCEDLYRICS` ist leer | Text von LRCLIB holen und in `UNSYNCEDLYRICS` **und** `LYRICS` schreiben. Ein vorhandenes `LYRICS` wird überschrieben. Findet LRCLIB nichts, bleibt alles, wie es ist. |
-| `UNSYNCEDLYRICS` ist gefüllt | Nichts abfragen. Der Text aus `UNSYNCEDLYRICS` wird nach `LYRICS` kopiert, ein vorhandenes `LYRICS` wird dabei überschrieben. `UNSYNCEDLYRICS` bleibt unverändert. |
+| `UNSYNCEDLYRICS` is empty | Fetch the lyrics from LRCLIB and write them to `UNSYNCEDLYRICS` **and** `LYRICS`. An existing `LYRICS` is overwritten. If LRCLIB finds nothing, the file stays as it is. |
+| `UNSYNCEDLYRICS` is filled | Nothing is fetched. The text of `UNSYNCEDLYRICS` is copied to `LYRICS`, overwriting an existing `LYRICS`. `UNSYNCEDLYRICS` stays unchanged. |
 
-Ein Feld mit nur Leerzeichen oder Zeilenumbrüchen gilt als leer. Alles läuft ohne Rückfrage.
+A field that contains only spaces or line breaks counts as empty. Nothing is asked first, everything is written straight away.
 
-## Optionen im Aufruf
+## Options
 
-Das Verhalten bei **gefülltem** `UNSYNCEDLYRICS` lässt sich mit einer Option hinter dem Dateipfad ändern:
+What happens when `UNSYNCEDLYRICS` is **filled** can be changed with one switch after the file path:
 
-| Option | Wirkung |
+| Call | Effect |
 | --- | --- |
-| `--vorhandene=kopieren` | Standard, wie in der Tabelle oben. Muss man nicht angeben. |
-| `--vorhandene=ueberschreiben` | Text neu von LRCLIB holen und beide Felder überschreiben, auch wenn schon ein Text drinsteht. |
-| `--vorhandene=ueberspringen` | Dateien mit gefülltem `UNSYNCEDLYRICS` nicht anfassen. |
+| no switch | Default, as in the table above: copy `UNSYNCEDLYRICS` to `LYRICS`. |
+| `-o` or `--overwrite` | Fetch from LRCLIB again and overwrite both fields, even if a text is already there. |
+| `-s` or `--skip` | Leave files alone whose `UNSYNCEDLYRICS` is filled. |
 
-Die Option steht immer hinter dem Pfad der Musikdatei, in Mp3tag also im Feld "Parameter", in PowerShell hinter `$_.FullName` beziehungsweise dem Dateipfad (Beispiele in den Abschnitten 1 und 3). Eine unbekannte Option oder ein falscher Wert bricht ab und zeigt die Hilfe an, geschrieben wird dann nichts.
+The switch always comes after the path of the music file: in Mp3tag in the field "Parameters", in PowerShell after `$_.FullName` or the file path (examples in sections 1 and 3). `-o` and `-s` together, or an unknown option, make the script stop and show its help. Nothing is written then.
 
-Wer mehrere Varianten braucht, legt in Mp3tag einfach mehrere Tools an, zum Beispiel "Lyrics" und "Lyrics neu holen" mit `--vorhandene=ueberschreiben`.
+If you want several variants, simply add several tools in Mp3tag, for example "Lyrics" and "Lyrics refetch" with `-o`.
 
 ---
 
 ## 1. Installation
 
-### Python und mutagen
+### Python and mutagen
 
-Python muss installiert sein, zum Beispiel hier (`<Benutzer>` durch den eigenen Windows-Benutzernamen ersetzen):
+Python must be installed, for example here (replace `<user>` with your own Windows user name):
 
 ```text
-C:\Users\<Benutzer>\AppData\Local\Python\pythoncore-3.15-64\python.exe
+C:\Users\<user>\AppData\Local\Python\pythoncore-3.15-64\python.exe
 ```
 
-`mutagen` in genau dieses Python installieren (PowerShell):
+Install `mutagen` into exactly that Python (PowerShell):
 
 ```powershell
 & "$env:LOCALAPPDATA\Python\pythoncore-3.15-64\python.exe" -m pip install mutagen
 ```
 
-`Requirement already satisfied` heisst, es ist schon da.
+`Requirement already satisfied` means it is already there.
 
-Nach einem Wechsel auf eine neue Python-Version ändert sich der Ordnername (`pythoncore-3.15-64`). Dann `mutagen` neu installieren und die Pfade in Mp3tag und in den Befehlen unten anpassen.
+After switching to a new Python version the folder name (`pythoncore-3.15-64`) changes. Then install `mutagen` again and adjust the paths in Mp3tag and in the commands below.
 
-### Skript ablegen
+### Where to put the script
 
-Der Ordner ist frei wählbar. In dieser Anleitung steht als **Beispiel**:
+The folder is up to you. This guide uses the **example**:
 
 ```text
 C:\Tools\lrclib\lyrics_lrclib.py
 ```
 
-Legst du das Skript woanders ab, muss dein Pfad überall stehen, wo dieses Beispiel vorkommt:
+If you put the script somewhere else, your path has to appear everywhere this example does:
 
-- in Mp3tag im Feld "Parameter"
-- in den PowerShell-Befehlen (Abschnitt 3)
-- in den Befehlen zur Logdatei (Abschnitt 4), sie liegt immer neben dem Skript
+- in Mp3tag, in the field "Parameters"
+- in the PowerShell commands (section 3)
+- in the commands for the log file (section 4), the log always lies next to the script
 
-Den Pfad in Anführungszeichen lassen, sonst geht er bei Leerzeichen im Ordnernamen schief.
+Keep the path in quotation marks, otherwise spaces in a folder name break it.
 
-### Mp3tag einrichten
+### Setting up Mp3tag
 
-"Extras" → "Optionen" → "Tools" → neues Tool anlegen:
+"Extras" → "Options" → "Tools" → add a new tool:
 
-| Feld | Inhalt |
+| Field | Content |
 | --- | --- |
 | Name | `Lyrics` |
-| Pfad | `C:\Users\<Benutzer>\AppData\Local\Python\pythoncore-3.15-64\python.exe` |
-| Parameter | `"C:\Tools\lrclib\lyrics_lrclib.py" "%_path%"` |
-| für alle ausgewählten Dateien | angehakt |
+| Path | `C:\Users\<user>\AppData\Local\Python\pythoncore-3.15-64\python.exe` |
+| Parameters | `"C:\Tools\lrclib\lyrics_lrclib.py" "%_path%"` |
+| for all selected files | ticked |
 
-Mit Option zum Neuholen, ein zweites Tool nach demselben Muster, nur der Parameter ist anders:
+With an option, add a second tool built the same way, only the parameters differ. This one refetches everything:
 
 ```text
-"C:\Tools\lrclib\lyrics_lrclib.py" "%_path%" --vorhandene=ueberschreiben
+"C:\Tools\lrclib\lyrics_lrclib.py" "%_path%" -o
 ```
 
 ---
 
-## 2. Benutzen in Mp3tag (einzelne Songs oder ein Album)
+## 2. Using it in Mp3tag (single songs or an album)
 
-1. Songs markieren, Rechtsklick, "Lyrics" aufrufen.
-2. Warten, bis alles durch ist.
-3. **F5** drücken, sonst zeigt Mp3tag die neuen Texte nicht.
+1. Select the songs, right-click, call "Lyrics".
+2. Wait until everything is done.
+3. Press **F5**, otherwise Mp3tag does not show the new lyrics.
 
-Pro Song startet ein eigenes Fenster, alle gleichzeitig. Darum nur kleine Mengen so verarbeiten, etwa ein Album. Für grosse Ordner PowerShell verwenden (Abschnitt 3).
+Every song starts its own window, all at the same time. So process only small amounts this way, such as one album. For large folders use PowerShell (section 3).
 
-Der Hinweis `[Verarbeitung des Prozesses mit Code 0 (0x00000000) beendet]` ist **kein Fehler**. Code 0 heisst, alles hat geklappt.
+The note `[Process finished with code 0 (0x00000000)]` is **not an error**. Code 0 means everything worked.
 
-**Ohne Fenster:** im Feld "Pfad" `python.exe` durch `pythonw.exe` ersetzen (gleicher Ordner). Dann sieht man allerdings nicht, wann es fertig ist.
-
----
-
-## 3. Benutzen in PowerShell (grosse Ordner)
-
-Ein Fenster, ein Song nach dem anderen. Abbrechen mit **Strg+C**.
-
-### Ganzer Ordner samt Unterordnern
-
-In der ersten Zeile den Ordner eintragen, dann beide Zeilen zusammen einfügen:
-
-```powershell
-$ordner = "D:\Musik\Artist"
-Get-ChildItem -LiteralPath $ordner -Recurse -File | Where-Object Extension -in ".flac",".mp3",".m4a",".ogg" | ForEach-Object { & "$env:LOCALAPPDATA\Python\pythoncore-3.15-64\python.exe" "C:\Tools\lrclib\lyrics_lrclib.py" $_.FullName }
-```
-
-Mit Option, hier alles neu von LRCLIB holen, auch bei gefülltem `UNSYNCEDLYRICS` (die Option steht hinter `$_.FullName`):
-
-```powershell
-$ordner = "D:\Musik\Artist"
-Get-ChildItem -LiteralPath $ordner -Recurse -File | Where-Object Extension -in ".flac",".mp3",".m4a",".ogg" | ForEach-Object { & "$env:LOCALAPPDATA\Python\pythoncore-3.15-64\python.exe" "C:\Tools\lrclib\lyrics_lrclib.py" $_.FullName --vorhandene=ueberschreiben }
-```
-
-### Ein einzelner Song
-
-```powershell
-& "$env:LOCALAPPDATA\Python\pythoncore-3.15-64\python.exe" "C:\Tools\lrclib\lyrics_lrclib.py" "D:\Musik\Song.flac"
-```
-
-Mit Option:
-
-```powershell
-& "$env:LOCALAPPDATA\Python\pythoncore-3.15-64\python.exe" "C:\Tools\lrclib\lyrics_lrclib.py" "D:\Musik\Song.flac" --vorhandene=ueberspringen
-```
+**Without a window:** replace `python.exe` with `pythonw.exe` in the field "Path" (same folder). You then cannot see when it is finished.
 
 ---
 
-## 4. Logdatei
+## 3. Using it in PowerShell (large folders)
 
-Jeder Lauf wird hier festgehalten:
+One window, one song after the other. Stop with **Ctrl+C**.
+
+### A whole folder including subfolders
+
+Enter the folder in the first line, then paste both lines together:
+
+```powershell
+$folder = "D:\Music\Artist"
+Get-ChildItem -LiteralPath $folder -Recurse -File | Where-Object Extension -in ".flac",".mp3",".m4a",".ogg" | ForEach-Object { & "$env:LOCALAPPDATA\Python\pythoncore-3.15-64\python.exe" "C:\Tools\lrclib\lyrics_lrclib.py" $_.FullName }
+```
+
+`-Recurse` goes through all subfolders, however deeply nested.
+
+With an option, here refetch everything, even if `UNSYNCEDLYRICS` is filled (the switch comes after `$_.FullName`):
+
+```powershell
+$folder = "D:\Music\Artist"
+Get-ChildItem -LiteralPath $folder -Recurse -File | Where-Object Extension -in ".flac",".mp3",".m4a",".ogg" | ForEach-Object { & "$env:LOCALAPPDATA\Python\pythoncore-3.15-64\python.exe" "C:\Tools\lrclib\lyrics_lrclib.py" $_.FullName -o }
+```
+
+### A single song
+
+```powershell
+& "$env:LOCALAPPDATA\Python\pythoncore-3.15-64\python.exe" "C:\Tools\lrclib\lyrics_lrclib.py" "D:\Music\Song.flac"
+```
+
+With an option:
+
+```powershell
+& "$env:LOCALAPPDATA\Python\pythoncore-3.15-64\python.exe" "C:\Tools\lrclib\lyrics_lrclib.py" "D:\Music\Song.flac" -s
+```
+
+---
+
+## 4. Log file
+
+Every run is recorded here:
 
 ```text
 C:\Tools\lrclib\lyrics_lrclib.log
 ```
 
-| Eintrag | Bedeutung |
+| Entry | Meaning |
 | --- | --- |
-| `OK` | Text von LRCLIB geholt und geschrieben |
-| `KOPIERT` | `UNSYNCEDLYRICS` war gefüllt, sein Text wurde nach `LYRICS` kopiert |
-| `UEBERSPRUNGEN` | `UNSYNCEDLYRICS` war gefüllt und `--vorhandene=ueberspringen` gesetzt |
-| `NICHT GEFUNDEN` | LRCLIB hat keinen passenden Text |
-| `FEHLT` | Artist oder Titel ist in der Datei leer |
-| `FEHLER` | etwas ging schief, der Grund steht dahinter |
+| `OK` | Lyrics fetched from LRCLIB and written |
+| `COPIED` | `UNSYNCEDLYRICS` was filled, its text was copied to `LYRICS` |
+| `SKIPPED` | `UNSYNCEDLYRICS` was filled and `-s` was set |
+| `NOT FOUND` | LRCLIB has no matching lyrics |
+| `MISSING` | Artist or title is empty in the file |
+| `ERROR` | something went wrong, the reason follows |
 
-Alles anzeigen, was nicht geklappt hat:
+Show everything that did not work:
 
 ```powershell
-Get-Content "C:\Tools\lrclib\lyrics_lrclib.log" -Encoding UTF8 | Select-String -NotMatch " OK | KOPIERT | UEBERSPRUNGEN "
+Get-Content "C:\Tools\lrclib\lyrics_lrclib.log" -Encoding UTF8 | Select-String -NotMatch " OK | COPIED | SKIPPED "
 ```
 
-Die Logdatei wird immer länger. Man kann sie jederzeit löschen:
+The log file keeps growing. You can delete it at any time:
 
 ```powershell
 Remove-Item "C:\Tools\lrclib\lyrics_lrclib.log"
@@ -163,8 +167,8 @@ Remove-Item "C:\Tools\lrclib\lyrics_lrclib.log"
 
 ---
 
-## 5. Wenn etwas nicht klappt
+## 5. If something does not work
 
-- **Song wird nicht gefunden:** Schreibweise von Artist und Titel prüfen. Zusätze im Titel können stören.
-- **Es passiert gar nichts:** Den Befehl "Ein einzelner Song" in PowerShell ausführen, dort bleibt die Meldung stehen.
-- **Text in Mp3tag nicht sichtbar:** F5 drücken, mit Alt+T alle Felder ansehen.
+- **A song is not found:** check the spelling of artist and title. Extras in the title can get in the way.
+- **Nothing happens at all:** run the "A single song" command in PowerShell, the message stays visible there.
+- **Lyrics not visible in Mp3tag:** press F5, and look at all fields with Alt+T.
