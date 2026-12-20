@@ -28,9 +28,19 @@ Nach einem Wechsel auf eine neue Python-Version ändert sich der Ordnername (`py
 
 ### Skript ablegen
 
+Der Ordner ist frei wählbar. In dieser Anleitung steht als **Beispiel**:
+
 ```text
-C:\Programs Portable\lrclib\lyrics_lrclib.py
+C:\Tools\lrclib\lyrics_lrclib.py
 ```
+
+Legst du das Skript woanders ab, muss dein Pfad überall stehen, wo dieses Beispiel vorkommt:
+
+- in Mp3tag im Feld "Parameter"
+- in den PowerShell-Befehlen (Abschnitt 3)
+- in den Befehlen zur Logdatei (Abschnitt 4), sie liegt immer neben dem Skript
+
+Den Pfad in Anführungszeichen lassen, sonst geht er bei Leerzeichen im Ordnernamen schief.
 
 ### Mp3tag einrichten
 
@@ -40,7 +50,7 @@ C:\Programs Portable\lrclib\lyrics_lrclib.py
 | --- | --- |
 | Name | `Lyrics` |
 | Pfad | `C:\Users\<Benutzer>\AppData\Local\Python\pythoncore-3.15-64\python.exe` |
-| Parameter | `"C:\Programs Portable\lrclib\lyrics_lrclib.py" "%_path%"` |
+| Parameter | `"C:\Tools\lrclib\lyrics_lrclib.py" "%_path%"` |
 | für alle ausgewählten Dateien | angehakt |
 
 ---
@@ -69,13 +79,13 @@ In der ersten Zeile den Ordner eintragen, dann beide Zeilen zusammen einfügen:
 
 ```powershell
 $ordner = "D:\Musik\Artist"
-Get-ChildItem -LiteralPath $ordner -Recurse -File | Where-Object Extension -in ".flac",".mp3",".m4a",".ogg" | ForEach-Object { & "$env:LOCALAPPDATA\Python\pythoncore-3.15-64\python.exe" "C:\Programs Portable\lrclib\lyrics_lrclib.py" $_.FullName }
+Get-ChildItem -LiteralPath $ordner -Recurse -File | Where-Object Extension -in ".flac",".mp3",".m4a",".ogg" | ForEach-Object { & "$env:LOCALAPPDATA\Python\pythoncore-3.15-64\python.exe" "C:\Tools\lrclib\lyrics_lrclib.py" $_.FullName }
 ```
 
 ### Ein einzelner Song
 
 ```powershell
-& "$env:LOCALAPPDATA\Python\pythoncore-3.15-64\python.exe" "C:\Programs Portable\lrclib\lyrics_lrclib.py" "D:\Musik\Song.flac"
+& "$env:LOCALAPPDATA\Python\pythoncore-3.15-64\python.exe" "C:\Tools\lrclib\lyrics_lrclib.py" "D:\Musik\Song.flac"
 ```
 
 ---
@@ -85,7 +95,7 @@ Get-ChildItem -LiteralPath $ordner -Recurse -File | Where-Object Extension -in "
 Jeder Lauf wird hier festgehalten:
 
 ```text
-C:\Programs Portable\lrclib\lyrics_lrclib.log
+C:\Tools\lrclib\lyrics_lrclib.log
 ```
 
 | Eintrag | Bedeutung |
@@ -98,13 +108,13 @@ C:\Programs Portable\lrclib\lyrics_lrclib.log
 Alles anzeigen, was nicht geklappt hat:
 
 ```powershell
-Get-Content "C:\Programs Portable\lrclib\lyrics_lrclib.log" -Encoding UTF8 | Select-String -NotMatch " OK "
+Get-Content "C:\Tools\lrclib\lyrics_lrclib.log" -Encoding UTF8 | Select-String -NotMatch " OK "
 ```
 
 Die Logdatei wird immer länger. Man kann sie jederzeit löschen:
 
 ```powershell
-Remove-Item "C:\Programs Portable\lrclib\lyrics_lrclib.log"
+Remove-Item "C:\Tools\lrclib\lyrics_lrclib.log"
 ```
 
 ---
