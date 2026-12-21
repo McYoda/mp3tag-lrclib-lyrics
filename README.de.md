@@ -24,8 +24,13 @@ Das Verhalten bei **gefülltem** `UNSYNCEDLYRICS` lässt sich mit einem Schalter
 | ohne Schalter | Standard, wie in der Tabelle oben: `UNSYNCEDLYRICS` nach `LYRICS` kopieren. |
 | `-o` oder `--overwrite` | Text neu von LRCLIB holen und beide Felder überschreiben, auch wenn schon ein Text drinsteht. |
 | `-s` oder `--skip` | Dateien mit gefülltem `UNSYNCEDLYRICS` nicht anfassen. |
+| `-c` oder `--clear-log` | Logdatei vor dem Lauf leeren. Ohne Dateipfad aufgerufen, leert es nur das Log und tut sonst nichts. |
+| `-b` oder `--batch-start` | Nur für Batches: schreibt eine START-Zeile ins Log. Ohne Dateipfad aufrufen. |
+| `-e` oder `--batch-end` | Nur für Batches: schreibt eine END-Zeile mit Dauer und Zählung ins Log. Ohne Dateipfad aufrufen. |
 
-Der Schalter steht immer hinter dem Pfad der Musikdatei, in Mp3tag also im Feld "Parameter", in PowerShell hinter `$_.FullName` beziehungsweise dem Dateipfad (Beispiele in den Abschnitten 1 und 3). `-o` und `-s` zusammen oder eine unbekannte Option brechen ab und zeigen die Hilfe an, geschrieben wird dann nichts.
+`-o` und `-s` ändern das Verhalten pro Datei, `-c`, `-b` und `-e` betreffen das Log (Abschnitt 4). `-c` lässt sich mit `-o` oder `-s` kombinieren, `-b` und `-e` stehen allein.
+
+Der Schalter steht immer hinter dem Pfad der Musikdatei, in Mp3tag also im Feld "Parameter", in PowerShell hinter `$_.FullName` beziehungsweise dem Dateipfad (Beispiele in den Abschnitten 1 und 3). Ungültige Kombinationen (zum Beispiel `-o` mit `-s`, `-b` mit einem Dateipfad) und unbekannte Optionen brechen ab und zeigen die Hilfe an, geschrieben wird dann nichts.
 
 Wer mehrere Varianten braucht, legt in Mp3tag einfach mehrere Tools an, zum Beispiel "Lyrics" und "Lyrics neu holen" mit `-o`.
 
@@ -106,18 +111,26 @@ Ein Fenster, ein Song nach dem anderen. Abbrechen mit **Strg+C**.
 
 ### Ganzer Ordner samt Unterordnern
 
-In der ersten Zeile den Ordner eintragen, dann beide Zeilen zusammen einfügen:
+In den ersten drei Zeilen den Ordner und gegebenenfalls die Pfade eintragen, dann alles zusammen einfügen:
 
 ```powershell
 $ordner = "D:\Musik\Artist"
-Get-ChildItem -LiteralPath $ordner -Recurse -File | Where-Object Extension -in ".flac",".mp3",".m4a",".ogg" | ForEach-Object { & "$env:LOCALAPPDATA\Python\pythoncore-3.15-64\python.exe" "C:\Tools\lrclib\lyrics_lrclib.py" $_.FullName }
+$py = "$env:LOCALAPPDATA\Python\pythoncore-3.15-64\python.exe"
+$skript = "C:\Tools\lrclib\lyrics_lrclib.py"
+& $py $skript -c -b
+Get-ChildItem -LiteralPath $ordner -Recurse -File | Where-Object Extension -in ".flac",".mp3",".m4a",".ogg" | ForEach-Object { & $py $skript $_.FullName }
+& $py $skript -e
 ```
+
+- `-Recurse` geht durch alle Unterordner, auch mehrfach verschachtelte.
+- `-c -b` leert das Log und schreibt oben die START-Zeile, `-e` schreibt unten die END-Zeile mit Dauer und Zählung. Lässt du `-c` weg, bleibt das alte Log erhalten und der neue Lauf steht darunter.
 
 Mit Option, hier alles neu von LRCLIB holen, auch bei gefülltem `UNSYNCEDLYRICS` (die Option steht hinter `$_.FullName`):
 
 ```powershell
-$ordner = "D:\Musik\Artist"
-Get-ChildItem -LiteralPath $ordner -Recurse -File | Where-Object Extension -in ".flac",".mp3",".m4a",".ogg" | ForEach-Object { & "$env:LOCALAPPDATA\Python\pythoncore-3.15-64\python.exe" "C:\Tools\lrclib\lyrics_lrclib.py" $_.FullName -o }
+& $py $skript -c -b
+Get-ChildItem -LiteralPath $ordner -Recurse -File | Where-Object Extension -in ".flac",".mp3",".m4a",".ogg" | ForEach-Object { & $py $skript $_.FullName -o }
+& $py $skript -e
 ```
 
 ### Ein einzelner Song
@@ -136,11 +149,28 @@ Mit Option:
 
 ## 4. Logdatei
 
-Jeder Lauf wird hier festgehalten:
+Jeder Aufruf, auch aus Mp3tag, hängt eine Zeile an:
 
 ```text
 C:\Tools\lrclib\lyrics_lrclib.log
 ```
+
+Eine Zeile sieht so aus, ganz hinten steht der vollständige Pfad der Datei:
+
+```text
+2026-12-21 10:15:02  OK         Elvis Presley - Hound Dog  |  H:\Musik\Album\01 Hound Dog.flac
+2026-12-21 10:15:03  NOT FOUND  Elvis Presley - Foo Bar  |  H:\Musik\Album\02 Foo Bar.flac
+```
+
+Bei einem Batch mit `-b` und `-e` (Abschnitt 3) steht oben und unten je ein Eintrag:
+
+```text
+2026-12-21 10:14:50  ==== START ====
+...
+2026-12-21 10:20:11  ==== END ====  duration 0:05:21  files 120  OK 90  COPIED 25  NOT FOUND 5
+```
+
+Bei Mp3tag gibt es keinen Batch-Eintrag, weil jede Datei einen eigenen Prozess hat. Die Zeilen stehen dort in der Reihenfolge, in der die Prozesse fertig wurden.
 
 | Eintrag | Bedeutung |
 | --- | --- |
@@ -154,10 +184,16 @@ C:\Tools\lrclib\lyrics_lrclib.log
 Alles anzeigen, was nicht geklappt hat:
 
 ```powershell
-Get-Content "C:\Tools\lrclib\lyrics_lrclib.log" -Encoding UTF8 | Select-String -NotMatch " OK | COPIED | SKIPPED "
+Get-Content "C:\Tools\lrclib\lyrics_lrclib.log" -Encoding UTF8 | Select-String -NotMatch " OK | COPIED | SKIPPED |===="
 ```
 
-Die Logdatei wird immer länger. Man kann sie jederzeit löschen:
+Die Logdatei wird immer länger. Leeren geht mit dem Skript selbst, ohne Dateipfad:
+
+```powershell
+& "$env:LOCALAPPDATA\Python\pythoncore-3.15-64\python.exe" "C:\Tools\lrclib\lyrics_lrclib.py" -c
+```
+
+In Mp3tag kann man dafür ein weiteres Tool mit dem Parameter `"C:\Tools\lrclib\lyrics_lrclib.py" -c` anlegen. Dort darf "für alle ausgewählten Dateien" **nicht** angehakt sein, sonst startet es pro Datei einmal. Oder die Datei einfach löschen:
 
 ```powershell
 Remove-Item "C:\Tools\lrclib\lyrics_lrclib.log"

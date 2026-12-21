@@ -24,8 +24,13 @@ What happens when `UNSYNCEDLYRICS` is **filled** can be changed with one switch 
 | no switch | Default, as in the table above: copy `UNSYNCEDLYRICS` to `LYRICS`. |
 | `-o` or `--overwrite` | Fetch from LRCLIB again and overwrite both fields, even if a text is already there. |
 | `-s` or `--skip` | Leave files alone whose `UNSYNCEDLYRICS` is filled. |
+| `-c` or `--clear-log` | Empty the log file before the run. Called without a file path, it only empties the log and does nothing else. |
+| `-b` or `--batch-start` | For batches only: writes a START line to the log. Call it without a file path. |
+| `-e` or `--batch-end` | For batches only: writes an END line with duration and counts to the log. Call it without a file path. |
 
-The switch always comes after the path of the music file: in Mp3tag in the field "Parameters", in PowerShell after `$_.FullName` or the file path (examples in sections 1 and 3). `-o` and `-s` together, or an unknown option, make the script stop and show its help. Nothing is written then.
+`-o` and `-s` change the behaviour per file, `-c`, `-b` and `-e` concern the log (section 4). `-c` can be combined with `-o` or `-s`, `-b` and `-e` stand alone.
+
+The switch always comes after the path of the music file: in Mp3tag in the field "Parameters", in PowerShell after `$_.FullName` or the file path (examples in sections 1 and 3). Invalid combinations (for example `-o` with `-s`, or `-b` with a file path) and unknown options make the script stop and show its help. Nothing is written then.
 
 If you want several variants, simply add several tools in Mp3tag, for example "Lyrics" and "Lyrics refetch" with `-o`.
 
@@ -106,20 +111,26 @@ One window, one song after the other. Stop with **Ctrl+C**.
 
 ### A whole folder including subfolders
 
-Enter the folder in the first line, then paste both lines together:
+Enter the folder and, if needed, the paths in the first three lines, then paste everything together:
 
 ```powershell
 $folder = "D:\Music\Artist"
-Get-ChildItem -LiteralPath $folder -Recurse -File | Where-Object Extension -in ".flac",".mp3",".m4a",".ogg" | ForEach-Object { & "$env:LOCALAPPDATA\Python\pythoncore-3.15-64\python.exe" "C:\Tools\lrclib\lyrics_lrclib.py" $_.FullName }
+$py = "$env:LOCALAPPDATA\Python\pythoncore-3.15-64\python.exe"
+$script = "C:\Tools\lrclib\lyrics_lrclib.py"
+& $py $script -c -b
+Get-ChildItem -LiteralPath $folder -Recurse -File | Where-Object Extension -in ".flac",".mp3",".m4a",".ogg" | ForEach-Object { & $py $script $_.FullName }
+& $py $script -e
 ```
 
-`-Recurse` goes through all subfolders, however deeply nested.
+- `-Recurse` goes through all subfolders, however deeply nested.
+- `-c -b` empties the log and writes the START line at the top, `-e` writes the END line with duration and counts at the bottom. Leave out `-c` to keep the old log, the new run then follows below it.
 
 With an option, here refetch everything, even if `UNSYNCEDLYRICS` is filled (the switch comes after `$_.FullName`):
 
 ```powershell
-$folder = "D:\Music\Artist"
-Get-ChildItem -LiteralPath $folder -Recurse -File | Where-Object Extension -in ".flac",".mp3",".m4a",".ogg" | ForEach-Object { & "$env:LOCALAPPDATA\Python\pythoncore-3.15-64\python.exe" "C:\Tools\lrclib\lyrics_lrclib.py" $_.FullName -o }
+& $py $script -c -b
+Get-ChildItem -LiteralPath $folder -Recurse -File | Where-Object Extension -in ".flac",".mp3",".m4a",".ogg" | ForEach-Object { & $py $script $_.FullName -o }
+& $py $script -e
 ```
 
 ### A single song
@@ -138,11 +149,28 @@ With an option:
 
 ## 4. Log file
 
-Every run is recorded here:
+Every call, also from Mp3tag, appends one line:
 
 ```text
 C:\Tools\lrclib\lyrics_lrclib.log
 ```
+
+A line looks like this, the full path of the file is at the end:
+
+```text
+2026-12-21 10:15:02  OK         Elvis Presley - Hound Dog  |  H:\Music\Album\01 Hound Dog.flac
+2026-12-21 10:15:03  NOT FOUND  Elvis Presley - Foo Bar  |  H:\Music\Album\02 Foo Bar.flac
+```
+
+A batch with `-b` and `-e` (section 3) has one entry at the top and one at the bottom:
+
+```text
+2026-12-21 10:14:50  ==== START ====
+...
+2026-12-21 10:20:11  ==== END ====  duration 0:05:21  files 120  OK 90  COPIED 25  NOT FOUND 5
+```
+
+Mp3tag has no batch entries, because every file is its own process. The lines appear in the order in which the processes finished.
 
 | Entry | Meaning |
 | --- | --- |
@@ -156,10 +184,16 @@ C:\Tools\lrclib\lyrics_lrclib.log
 Show everything that did not work:
 
 ```powershell
-Get-Content "C:\Tools\lrclib\lyrics_lrclib.log" -Encoding UTF8 | Select-String -NotMatch " OK | COPIED | SKIPPED "
+Get-Content "C:\Tools\lrclib\lyrics_lrclib.log" -Encoding UTF8 | Select-String -NotMatch " OK | COPIED | SKIPPED |===="
 ```
 
-The log file keeps growing. You can delete it at any time:
+The log file keeps growing. The script can empty it itself, without a file path:
+
+```powershell
+& "$env:LOCALAPPDATA\Python\pythoncore-3.15-64\python.exe" "C:\Tools\lrclib\lyrics_lrclib.py" -c
+```
+
+In Mp3tag you can add one more tool for this with the parameters `"C:\Tools\lrclib\lyrics_lrclib.py" -c`. "for all selected files" must **not** be ticked there, otherwise it runs once per file. Or simply delete the file:
 
 ```powershell
 Remove-Item "C:\Tools\lrclib\lyrics_lrclib.log"
